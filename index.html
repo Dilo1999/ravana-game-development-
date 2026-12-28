@@ -1,0 +1,99 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#211c16" />
+    <title>SIGIRIYA: Secrets of Ravana</title>
+  </head>
+  <body>
+    <main id="game" aria-label="Sigiriya game">
+      <div id="viewport"></div>
+      <div class="vignette" aria-hidden="true"></div>
+      <div id="hud">
+        <header class="identity">
+          <h1>SIGIRIYA<span>Secrets of Ravana</span></h1>
+          <p>Chapter 01 — <span lang="si">රාවණගේ කැඳවීම</span></p>
+        </header>
+        <aside class="objective panel" aria-labelledby="objective-title">
+          <span class="eyebrow" id="objective-title"></span>
+          <p id="mission-name" lang="si"></p>
+          <ol id="objectives" lang="si"></ol>
+          <span id="guidance" role="status"></span>
+        </aside>
+        <section class="status" aria-label="Player status">
+          <div class="health-label"><strong>Abhaya</strong><span>100 / 100</span></div>
+          <progress aria-label="Health" value="100" max="100">100%</progress>
+          <p id="location">Abhaya’s Quarters</p>
+          <div class="status-detail"><span id="xp">0 XP</span><span id="inventory" aria-label="Inventory is empty">Inventory · empty</span></div>
+        </section>
+        <div class="entry">
+          <div id="asset-status" class="panel" role="status">
+            <span id="asset-progress-label">Loading palace and characters</span>
+            <progress id="asset-progress" aria-label="Game models loaded" value="0" max="10"></progress>
+          </div>
+          <button id="start" type="button" disabled>Begin Chapter 01</button>
+          <button id="new-game" type="button" hidden>New game</button>
+        </div>
+        <div id="prompt" class="panel" hidden>
+          <strong id="npc-name" lang="si"></strong>
+          <span id="prompt-action" lang="si"></span>
+        </div>
+        <div id="bearing" class="panel" aria-hidden="true" hidden>◆</div>
+        <p id="notice" class="panel" role="status" hidden></p>
+        <footer class="controls panel" aria-label="Controls">
+          <span><kbd>W A S D</kbd> Move</span><span><kbd id="look-control">Drag</kbd> Look</span><span><kbd>Shift</kbd> Sprint</span>
+          <span><kbd>Space</kbd> Jump</span><span><kbd>E</kbd> Interact</span><span><kbd>Esc</kbd> Pause</span>
+        </footer>
+        <button id="pause" type="button" aria-label="Pause game" hidden>Ⅱ</button>
+      </div>
+      <section id="cinematic" aria-label="Cinematic dialogue" hidden>
+        <div class="letterbox top" aria-hidden="true"></div>
+        <div class="letterbox bottom" aria-hidden="true"></div>
+        <div class="cinematic-title" id="cinematic-title" hidden>
+          <p class="cinematic-wordmark">SIGIRIYA</p>
+          <p class="cinematic-series">Secrets of Ravana</p>
+          <p>Chapter 01 — <span lang="si">රාවණගේ කැඳවීම</span></p>
+          <small>Fictional mythology inspired by the Ramayana</small>
+        </div>
+        <div class="subtitle" id="subtitle" lang="si" aria-live="polite">
+          <strong id="speaker"></strong>
+          <p id="speech"></p>
+        </div>
+        <div class="cinematic-controls">
+          <button id="auto" type="button" aria-pressed="false">Auto-advance</button>
+          <button id="skip" type="button">Skip cutscene</button>
+          <button id="next" type="button">Next <kbd>Space</kbd></button>
+        </div>
+      </section>
+      <dialog id="menu" aria-labelledby="menu-title">
+        <h2 id="menu-title">Paused</h2>
+        <button id="resume" type="button" autofocus>Resume</button>
+        <button id="restart" type="button">Return to Abhaya’s quarters</button>
+        <button id="reset-progress" type="button">Reset progress</button>
+        <p>Fictional mythology inspired by the Ramayana.</p>
+      </dialog>
+      <dialog id="confirm" aria-labelledby="confirm-title">
+        <h2 id="confirm-title">Start a new game?</h2>
+        <p>This clears your saved missions, XP, and inventory.</p>
+        <button id="cancel-reset" type="button" autofocus>Cancel</button>
+        <button id="confirm-reset" type="button">Start new game</button>
+      </dialog>
+      <dialog id="handover" lang="si" aria-labelledby="handover-title">
+        <h2 id="handover-title">පුරාණ සීගිරි සිතියම</h2>
+        <img id="map-preview" alt="Original parchment map of Sigiriya showing the rock, river, and marked route" />
+        <button id="collect" type="button">සිතියම ලබාගන්න</button>
+        <button id="accept" type="button" hidden>රහසිගත මෙහෙයුම භාරගන්න</button>
+        <button id="leave-handover" type="button">ආපසු යන්න</button>
+      </dialog>
+      <dialog id="completion" aria-labelledby="completion-title">
+        <h2 id="completion-title" lang="si"></h2>
+        <div id="completion-details" lang="si"></div>
+        <button id="explore" type="button" autofocus>Continue exploring</button>
+        <button id="restart-demo" type="button">Restart demo</button>
+      </dialog>
+      <section id="error" class="panel" role="alert" hidden></section>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
