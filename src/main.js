@@ -4,12 +4,14 @@ import { lightWorld } from './world/atmosphere.js'
 import { createCollisionWorld } from './world/collision.js'
 import { buildLandscape } from './world/landscape.js'
 import { buildPalace, describeLocation } from './world/palace.js'
+import { buildPalaceExpansion, expansionLocation } from './world/palace-expansion.js'
 import { installPalaceAssets } from './world/palace-assets.js'
 import { createGate } from './world/gate.js'
 import { createWaypoint } from './world/waypoint.js'
 import { createAncientMap } from './world/ancient-map.js'
 import { createPlayer } from './player/controller.js'
 import { setupInput } from './game/input.js'
+import { createGameAudio } from './game/audio.js'
 import { createMissionLog, inside } from './game/missions.js'
 import { populateNPCs, nearestNPC } from './game/npcs.js'
 import { createCinematics } from './game/cinematics.js'
@@ -53,6 +55,7 @@ function boot() {
   const collision = createCollisionWorld()
   lightWorld(scene)
   const palace = buildPalace(scene, collision)
+  buildPalaceExpansion(scene, collision)
   buildLandscape(scene, collision)
   const gate = createGate(scene, collision)
   const npcs = populateNPCs(scene)
@@ -71,17 +74,30 @@ function boot() {
   let noticeTime = 0
   let elapsed = 0
   let lastShadowUpdate = -Infinity
+  let lastWaterUpdate = -Infinity
+  let mobileGraphics = false
+  const qualitySelect = el('graphics-quality')
+  const mobileDevice = window.matchMedia('(pointer: coarse), (max-width: 760px)')
+  const qualityKey = 'sigiriya.graphics-quality'
+  try {
+    const savedQuality = localStorage.getItem(qualityKey)
+    if (['auto', 'desktop', 'mobile'].includes(savedQuality)) qualitySelect.value = savedQuality
+  } catch {
+    // The graphics profile remains available for this session.
+  }
   let previous = null
   let resetFrom = null
   let promptKey = ''
   const input = setupInput(canvas, player, pause, interact)
   const cinematic = createCinematics(camera, player, npcs, cinematicView(), finishScene)
+  const sound = createGameAudio(el('sound-volume'))
   const feedback = el('guidance')
 
   el('map-preview').src = ancientMap.image
   prepareCompletion()
 
   function notify(text) {
+    sound.cue('select', { gain: .35 })
     el('notice').textContent = text
     el('notice').hidden = false
     noticeTime = 4.5
@@ -107,6 +123,7 @@ function boot() {
 
   function startScene(id) {
     mode = 'cinematic'
+    sound.resetSteps()
     input.disable()
     clearPrompt()
     waypoint.update(null, elapsed)
@@ -121,6 +138,7 @@ function boot() {
 
   function play(capture = true) {
     mode = 'play'
+    sound.setActive(true)
     previous = null
     player.restoreCamera()
     el('pause').hidden = false
@@ -128,6 +146,9 @@ function boot() {
   }
 
   function begin() {
+    sound.setActive(true)
+    sound.unlock()
+    sound.resetSteps()
     el('asset-status').hidden = true
     el('start').hidden = true
     el('new-game').hidden = true
@@ -154,6 +175,7 @@ function boot() {
     if (mode !== 'play' && mode !== 'cinematic') return
     pausedFrom = mode
     mode = 'paused'
+    sound.setActive(false)
     input.disable()
     cinematic.pause()
     menu.showModal()
@@ -161,6 +183,8 @@ function boot() {
 
   function resume() {
     menu.close()
+    sound.setActive(true)
+    sound.unlock()
     if (pausedFrom === 'cinematic' && cinematic.id) {
       mode = 'cinematic'
       previous = null
@@ -193,7 +217,15 @@ function boot() {
       return
     }
     const npc = nearestNPC(npcs, player.position)
-    if (npc && npc.id === objective.dialogue) startScene(npc.id)
+    if (npc && npc.id === objective.dialogue) {
+      sound.cue('select', { gain: .22, rate: .96 })
+      startScene(npc.id)
+    }
+  }
+
+  function nextDialogue() {
+    sound.cue('select', { gain: .13, rate: 1.12 })
+    cinematic.next()
   }
 
   function showReset(from) {
@@ -237,8 +269,10 @@ function boot() {
   }
 
   function updatePlay(dt) {
-    player.update(dt, input.keys, input.takeJump())
-    const [location] = describeLocation(player.position.x, player.position.z)
+    const travel = player.update(dt, input.keys, input.takeJump())
+    sound.travel(travel, player.position)
+    const { x, z } = player.position
+    const location = expansionLocation(x, z) ?? describeLocation(x, z)[0]
     if (el('location').textContent !== location) el('location').textContent = location
     record('location', player.position)
     const objective = log.current?.objective
@@ -284,12 +318,16 @@ function boot() {
     for (const npc of Object.values(npcs)) {
       npc.animate(elapsed, dt, npc.id === cinematic.speaker, cinematic.motionFor(npc.id), cinematic.expressionFor(npc.id))
     }
-    gate.update(dt, log.has('dialogue', 'guard'))
+    if (gate.update(dt, log.has('dialogue', 'guard'))) sound.cue('gate', { gain: .70 })
+    sound.environment(mode === 'cinematic' ? camera.position : player.position, camera, mode === 'cinematic')
     const showMap = log.current?.objective.item === mapItem.id
     ancientMap.show(cinematic.presentingMap ? 'present' : showMap ? 'rest' : null, elapsed,
       cinematic.presentingMap ? npcs.ravana.visual.socket('Map') : null)
-    palace.animateWater(elapsed)
-    if (elapsed - lastShadowUpdate >= 1 / 20) {
+    if (!mobileGraphics || elapsed - lastWaterUpdate >= 1 / 12) {
+      palace.animateWater(elapsed)
+      lastWaterUpdate = elapsed
+    }
+    if (renderer.shadowMap.enabled && elapsed - lastShadowUpdate >= 1 / 20) {
       renderer.shadowMap.needsUpdate = true
       lastShadowUpdate = elapsed
     }
@@ -302,6 +340,8 @@ function boot() {
   el('resume').addEventListener('click', resume)
   el('restart').addEventListener('click', () => {
     cinematic.cancel()
+    sound.resetSteps()
+    sound.setActive(true)
     player.reset(...quarters)
     menu.close()
     if (log.introSeen) play()
@@ -311,11 +351,12 @@ function boot() {
   el('restart-demo').addEventListener('click', () => showReset(completion))
   el('cancel-reset').addEventListener('click', cancelReset)
   el('confirm-reset').addEventListener('click', resetGame)
-  el('next').addEventListener('click', cinematic.next)
+  el('next').addEventListener('click', nextDialogue)
   el('auto').addEventListener('click', cinematic.toggleAuto)
   el('skip').addEventListener('click', cinematic.skip)
   el('collect').addEventListener('click', () => {
     if (record('item', mapItem.id)) {
+      sound.cue('paper', { gain: .58 })
       ancientMap.show(null)
       el('accept').focus()
     }
@@ -348,7 +389,7 @@ function boot() {
     if ((event.code === 'Space' || event.code === 'Enter') &&
         ![el('auto'), el('skip')].includes(document.activeElement)) {
       event.preventDefault()
-      cinematic.next()
+      nextDialogue()
     }
   })
   document.addEventListener('visibilitychange', () => {
@@ -360,9 +401,12 @@ function boot() {
 
   function resize() {
     const { clientWidth: width, clientHeight: height } = viewport
+    mobileGraphics = !preferredContext || qualitySelect.value === 'mobile' ||
+      (qualitySelect.value === 'auto' && mobileDevice.matches)
+    renderer.shadowMap.enabled = !mobileGraphics
     camera.aspect = width / Math.max(height, 1)
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preferredContext ? 1.65 : 1))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileGraphics ? 0.85 : 1.5))
     renderer.setSize(width, height, false)
     renderer.shadowMap.needsUpdate = true
     if (mode !== 'error') renderer.render(scene, camera)
@@ -370,9 +414,19 @@ function boot() {
 
   new ResizeObserver(resize).observe(viewport)
   window.addEventListener('resize', resize)
+  mobileDevice.addEventListener('change', resize)
+  qualitySelect.addEventListener('change', () => {
+    try {
+      localStorage.setItem(qualityKey, qualitySelect.value)
+    } catch {
+      // Apply the setting even when persistent storage is unavailable.
+    }
+    resize()
+  })
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault()
     mode = 'error'
+    sound.setActive(false)
     input.disable()
     cinematic.cancel()
     for (const dialog of [menu, handover, confirmReset, completion]) {

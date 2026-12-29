@@ -29,13 +29,13 @@ def make_atlas():
     for idx,name in enumerate(TILES):
         x,y=idx%4*256,idx//4*256
         grit=rng.random(u.shape)-.5
-        height=.22*grit+.16*sin(0)*u
         shade=np.tile(np.array(COLORS[idx],dtype=float)/255,(256,256,1))
         ridge=np.sin(tau*(7*u+1.2*np.sin(v*tau)))
+        height=.09*ridge
         shade*= (1+.09*ridge+.055*grit)[...,None]
         if name in ['cloth','border','linen']:
             weave=np.sin(tau*u*70)*np.sin(tau*v*76)
-            height=.15*weave+.09*grit+.16*ridge
+            height=.13*weave+.16*ridge
             shade*= (1+.045*weave)[...,None]
         if name=='hair':
             strands=np.sin(tau*(42*u+2.4*np.sin(v*tau*1.8)))
@@ -59,11 +59,11 @@ def make_atlas():
         n=np.stack((-gx*.30,-gy*.30,np.ones_like(gx)),axis=-1)
         n/=np.linalg.norm(n,axis=-1,keepdims=True)
         image[y:y+256,x:x+256,:3]=np.clip(shade,0,1)
-        normal[y:y+256,x:x+256,:3]=n*.5+.5
+        normal[y:y+256,x:x+256,:3]=np.round((n*.5+.5)*47)/47
     U,V=np.meshgrid(np.linspace(0,1,512),np.linspace(0,1,256))
     ang=tau*U
     sample_x=206+34*np.cos(ang)
-    sample_y=np.interp(V,[0,.16,.26,.32,.41,.51,.57,.70,.86,1],[176,169,156,152,145,135,128,118,110,104])
+    sample_y=np.interp(V,[0,.10,.21,.33,.43,.54,.64,.78,.92,1],[187,180,170,163,154,144,135,123,111,105])
     sample=raw[np.clip(h-1-np.rint(sample_y).astype(int),0,h-1),np.clip(np.rint(sample_x).astype(int),0,w-1),:3]
     # bpy image pixels from a loaded color PNG are display-encoded for byte storage.
     front=np.clip((np.sin(ang)-.38)/.55,0,1)
@@ -79,12 +79,16 @@ def make_atlas():
         tex=bpy.data.images.new(label,size,size,alpha=False)
         tex.colorspace_settings.name='sRGB' if suffix=='albedo' else 'Non-Color'
         tex.pixels.foreach_set(pixels.ravel())
-        path=ROOT/'public/assets/textures'/f'abhaya-reference-{suffix}.png'
+        ext='jpg' if suffix=='albedo' else 'png'
+        path=ROOT/'public/assets/textures'/f'abhaya-reference-{suffix}.{ext}'
         tex.filepath_raw=str(path)
-        tex.file_format='PNG'
+        tex.file_format='JPEG' if suffix=='albedo' else 'PNG'
         tex.save()
-        tex.pack()
-        result.append(tex)
+        bpy.data.images.remove(tex)
+        packed=bpy.data.images.load(str(path))
+        packed.colorspace_settings.name='sRGB' if suffix=='albedo' else 'Non-Color'
+        packed.pack()
+        result.append(packed)
     return result
 
 
@@ -135,10 +139,10 @@ def character_geometry(c):
     for side,s in SIDES:
         k='.'+side
         body.loft([((s*.102,.005,z),rx,ry) for z,rx,ry in [
-            (.595,.065,.063),(.624,.074,.070),(.72,.085,.082),(.824,.091,.091),(.926,.086,.091)
+            (.542,.058,.058),(.598,.066,.063),(.72,.070,.062),(.824,.068,.062),(.918,.058,.055)
         ]],'linen','Thigh'+k,20)
     n=28
-    wrap=[(.602,.198,.119),(.642,.204,.126),(.732,.208,.119),(.83,.200,.111),(.921,.175,.111),(.985,.148,.104)]
+    wrap=[(.596,.200,.129),(.642,.204,.135),(.732,.207,.130),(.83,.195,.126),(.921,.176,.115),(.985,.148,.105)]
     start=len(body.verts)
     body.loft([((0,.002,z),r,d) for z,r,d in wrap],'cloth','Pelvis',n,
               rounded=lambda pt,a,j:1+.046*cos(8*a+.46*j),fixed=True)
@@ -154,9 +158,10 @@ def character_geometry(c):
         body.materials[i+len(body.faces)-(len(wrap)-1)*n-2]='border'
     # Front folded hanging panel drops off-center, matching the front/back silhouette.
     for side,s in SIDES:
-        p=[(s*.018,.126,.967),(s*.063,.128,.883),(s*.090,.144,.761),(s*.054,.151,.640),
-           (s*.010,.149,.575),(-s*.014,.138,.626)]
-        body.plate(list(reversed(p)) if s==1 else p,'border','Thigh'+'.'+side,.015)
+        p=[(s*.018,.132,.967),(s*.063,.137,.88),(s*.090,.148,.77),(s*.054,.153,.625),
+           (s*.010,.149,.56),(-s*.014,.138,.62)]
+        body.plate(list(reversed(p)) if s==1 else p,'cloth','Thigh'+'.'+side,.015)
+        band(body,'panel edge',[(x,y+.004,z) for x,y,z in p[2:]],.0048,'gold','Thigh'+'.'+side)
     body.loft([((0,0,z),r,d) for z,r,d in [(.964,.153,.109),(1.016,.151,.107),(1.058,.137,.097)]],
               'leather','Pelvis',26)
     for offset in (0,.032):
@@ -164,22 +169,28 @@ def character_geometry(c):
                           for a in range(25)],.008,'leather','Pelvis')
     body.oval((0,.116,1.001),(.073,.02,.070),'gold','Pelvis',18,8)
     # Bare upper arms and back, with a diagonal burgundy garment and bronze half cuirass.
-    body.loft([((0,.012,z),r,d) for z,r,d in [
-        (1.06,.126,.087),(1.13,.139,.094),(1.25,.164,.108),(1.34,.176,.105),(1.40,.153,.089)
-    ]],'cloth',['Pelvis','Spine','Spine','Chest','Chest'],28)
+    start_face=len(body.faces)
+    shirt_segments=20
+    body.loft([((0,.019,z),r,d) for z,r,d in [
+        (1.06,.133,.088),(1.13,.147,.097),(1.25,.174,.106),(1.34,.184,.107),(1.40,.164,.098)
+    ]],'cloth',['Pelvis','Spine','Spine','Chest','Chest'],shirt_segments,fixed=True)
+    # Preserve the exposed back in the turnaround. The harness covers the upper cut edges.
+    keep=[i for i in range(start_face,len(body.faces)-2)
+          if 0<=(i-start_face)%shirt_segments<shirt_segments//2]
+    for group in [body.faces,body.materials,body.tex]:
+        group[start_face:]=[group[i] for i in keep]
     armor=[(-.018,.115,1.284),(.012,.113,1.417),(.119,.091,1.464),(.174,.080,1.412),
            (.176,.093,1.348),(.132,.113,1.255),(.089,.128,1.227)]
+    armor=[(x,y+.024,z) for x,y,z in armor]
     body.plate(armor,'bronze','Chest',.022)
     band(body,'rim',armor+[armor[0]],.008,'gold','Chest')
-    crest=[(.083+.047*cos(i*tau/18),.137,1.354+.053*sin(i*tau/18)) for i in range(18)]
+    crest=[(.083+.047*cos(i*tau/18),.161,1.354+.053*sin(i*tau/18)) for i in range(18)]
     body.plate(list(reversed(crest)),'crest','Chest',.005)
     # Fit full emblem UVs rather than relying on the generic small plate UVs.
     for index in range(len(body.faces)-len(crest)-2,len(body.faces)):
         body.tex[index]=tuple((.5+(body.verts[i].x-.083)/.094,.5+(body.verts[i].z-1.354)/.106)
                               for i in body.faces[index])
     body.oval((.142,.018,1.458),(.106,.164,.063),'bronze','Chest',18,7)
-    for p in [(-.043,.125,1.10),(-.111,.101,1.168),(.139,.096,1.421)]:
-        body.oval(p,(.025,.019,.028),'gold','Chest',12,5)
     for shift in [-.013,.010]:
         band(body,'crossed leather harness',[(x+shift,y,z) for x,y,z in [
              (-.125,.085,1.156),(-.073,.111,1.210),(.088,.103,1.359),(.131,.048,1.458),
@@ -192,6 +203,7 @@ def character_geometry(c):
     for side,s in SIDES:
         f='.'+side
         arm=arm_points(s)
+        body.oval((s*.179,.011,1.422),(.108,.108,.112),'skin','UpperArm'+f,15,7)
         body.loft([(arm[3],.038,.036),(arm[4],.045,.043),(arm[5],.031,.029)],
                   'bronze','Forearm'+f,22,False)
         for q,rx,ry in [(arm[3],.041,.039),(arm[5],.033,.031)]:

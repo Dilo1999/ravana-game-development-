@@ -83,7 +83,8 @@ export function createPlayer(scene, camera, collision) {
       movement.set(right * cos - forward * sin, 0, -right * sin - forward * cos).normalize().multiplyScalar(speed)
       velocity.x = THREE.MathUtils.damp(velocity.x, movement.x, 16, dt)
       velocity.z = THREE.MathUtils.damp(velocity.z, movement.z, 16, dt)
-      if (jump && onGround) {
+      const tookOff = jump && onGround
+      if (tookOff) {
         velocity.y = JUMP_SPEED
         onGround = false
       }
@@ -112,13 +113,14 @@ export function createPlayer(scene, camera, collision) {
       const dx = position.x - oldX
       const dz = position.z - oldZ
       const distance = Math.hypot(dx, dz)
+      const landed = !wasGrounded && onGround
       if (distance > 0.0001) {
         const target = Math.atan2(-dx, -dz)
         const difference = target - root.rotation.y
         root.rotation.y += Math.atan2(Math.sin(difference), Math.cos(difference)) * (1 - Math.exp(-15 * dt))
       }
       const actualSpeed = distance / dt
-      landTime = !wasGrounded && onGround ? 0.26 : Math.max(0, landTime - dt)
+      landTime = landed ? 0.26 : Math.max(0, landTime - dt)
       if (visual.loaded) {
         if (!onGround) visual.update(dt, velocity.y > 0.1 ? 'Jump' : 'Fall')
         else if (landTime > 0) visual.update(dt, 'Land')
@@ -130,6 +132,8 @@ export function createPlayer(scene, camera, collision) {
         } else visual.update(dt)
       } else avatar.animate(dt, actualSpeed, !onGround)
       follow(dt)
+      return { distance, speed: actualSpeed, running: speed === SPRINT_SPEED && actualSpeed > 3.4,
+        grounded: onGround, tookOff, landed }
     },
   }
 }

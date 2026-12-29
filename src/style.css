@@ -81,6 +81,8 @@ button:hover { background: #493a29; }
 .entry { display: grid; }
 #asset-status { padding: 7px 12px; margin-bottom: 6px; font-size: 12px; }
 #asset-status progress { accent-color: var(--gold); }
+.graphics-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0; }
+.graphics-setting select { font: inherit; color: inherit; background: #30251e; border: 1px solid #705430; padding: 6px 8px; }
 #start:disabled { cursor: wait; opacity: .72; }
 .entry:has(#start[hidden]):has(#new-game[hidden]) { display: none; }
 .entry:has(button[hidden]):has(button:not([hidden])) { display: grid; }

@@ -58,9 +58,11 @@ export function createGate(scene, collision) {
     },
     update(dt, open) {
       const next = Math.min(1, opening + dt * 0.72)
-      if (!open || next === opening) return
+      if (!open || next === opening) return false
+      const started = opening === 0
       opening = next
       pose()
+      return started
     },
   }
 }
