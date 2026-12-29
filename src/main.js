@@ -6,6 +6,7 @@ import { buildLandscape } from './world/landscape.js'
 import { buildPalace, describeLocation } from './world/palace.js'
 import { buildPalaceExpansion, expansionLocation } from './world/palace-expansion.js'
 import { buildVillage } from './world/village.js'
+import { filterSurfaceTextures, graphicsProfiles } from './world/graphics.js'
 import { villageLocation } from './world/village-layout.js'
 import { populateVillage } from './game/village-life.js'
 import { installPalaceAssets } from './world/palace-assets.js'
@@ -81,12 +82,13 @@ function boot() {
   let lastShadowUpdate = -Infinity
   let lastWaterUpdate = -Infinity
   let mobileGraphics = false
+  let graphics = graphicsProfiles.desktop
   const qualitySelect = el('graphics-quality')
   const mobileDevice = window.matchMedia('(pointer: coarse), (max-width: 760px)')
   const qualityKey = 'sigiriya.graphics-quality'
   try {
     const savedQuality = localStorage.getItem(qualityKey)
-    if (['auto', 'desktop', 'mobile'].includes(savedQuality)) qualitySelect.value = savedQuality
+    if (['auto', 'ultra', 'desktop', 'mobile'].includes(savedQuality)) qualitySelect.value = savedQuality
   } catch {
     // The graphics profile remains available for this session.
   }
@@ -335,7 +337,7 @@ function boot() {
       palace.animateWater(elapsed)
       lastWaterUpdate = elapsed
     }
-    if (elapsed - lastShadowUpdate >= 1 / (mobileGraphics ? 12 : 30)) {
+    if (elapsed - lastShadowUpdate >= 1 / graphics.shadowRate) {
       lighting.focusShadows(mode === 'cinematic' ? camera.position : player.position)
       renderer.shadowMap.needsUpdate = true
       lastShadowUpdate = elapsed
@@ -408,15 +410,24 @@ function boot() {
     el('look-control').textContent = document.pointerLockElement === canvas ? 'Mouse' : 'Drag'
   })
 
-  function resize() {
+  function resize(refreshTextures = false) {
     const { clientWidth: width, clientHeight: height } = viewport
-    mobileGraphics = !preferredContext || qualitySelect.value === 'mobile' ||
+    mobileGraphics = qualitySelect.value === 'mobile' ||
       (qualitySelect.value === 'auto' && mobileDevice.matches)
-    lighting.setShadowQuality(mobileGraphics)
+    const next = mobileGraphics ? graphicsProfiles.mobile :
+      qualitySelect.value === 'ultra' && renderer.capabilities.maxTextureSize >= 4096
+        ? graphicsProfiles.ultra : graphicsProfiles.desktop
+    if (graphics !== next || refreshTextures === true) {
+      filterSurfaceTextures(scene, Math.min(next.anisotropy, renderer.capabilities.getMaxAnisotropy()))
+    }
+    graphics = next
+    lighting.setQuality(graphics, mobileGraphics)
     lighting.focusShadows(mode === 'cinematic' ? camera.position : player.position)
     camera.aspect = width / Math.max(height, 1)
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileGraphics ? 0.85 : 1.5))
+    const deviceRatio = window.devicePixelRatio || 1
+    renderer.setPixelRatio(Math.min(deviceRatio * (graphics === graphicsProfiles.ultra ? 1.3 : 1),
+      graphics.pixelRatio, Math.sqrt(graphics.pixelBudget / Math.max(1, width * height))))
     renderer.setSize(width, height, false)
     renderer.shadowMap.needsUpdate = true
     if (mode !== 'error') renderer.render(scene, camera)
@@ -450,7 +461,7 @@ function boot() {
   player.reset(...quarters)
   renderProgress()
   if (log.introSeen) el('start').textContent = 'Continue Chapter 01'
-  resize()
+  resize(true)
   renderer.setAnimationLoop(frame)
   let palaceLoaded = 0
   let palaceTotal = 5
@@ -473,7 +484,7 @@ function boot() {
       : `Loading palace and characters · ${loaded}/${total}`
     status.hidden = complete && fallbackCount === 0
     if (complete) {
-      resize()
+      resize(true)
       el('start').disabled = false
       el('new-game').hidden = !log.introSeen
     }

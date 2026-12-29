@@ -3,6 +3,7 @@ import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js'
 import { material, randomSource } from './geometry.js'
 import { forestSurface, makeFerns } from './forest-surfaces.js'
 import { buildForestDetails } from './forest-details.js'
+import { useSurfaceRelief } from './graphics.js'
 
 const noise = new ImprovedNoise()
 const fullTurn = Math.PI * 2
@@ -118,6 +119,7 @@ export function buildForest(scene, collision, inClearing, groundHeight) {
   }
 
   const bark = material(0xffffff, { roughness: .97, map: forestSurface('bark') })
+  useSurfaceRelief(bark, .11)
   const foliage = material(0xffffff, { vertexColors: true, roughness: .92, map: forestSurface('leaves') })
   const distantFoliage = material(0xffffff, { vertexColors: true, roughness: .94 })
   const frondMaterial = material(0xffffff, { vertexColors: true, side: THREE.DoubleSide, roughness: .92 })

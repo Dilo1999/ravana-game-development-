@@ -5,6 +5,7 @@ import { buildForest, buildForestRidges, forestTerrainMap } from './forest.js'
 import { forestSurface } from './forest-surfaces.js'
 import { inPalaceExpansion } from './palace-expansion.js'
 import { inVillage, onVillageRoad } from './village-layout.js'
+import { useSurfaceRelief } from './graphics.js'
 
 const noise = new ImprovedNoise()
 
@@ -36,7 +37,9 @@ export function buildLandscape(scene, collision) {
   }
   ground.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
   ground.computeVertexNormals()
-  const terrain = new THREE.Mesh(ground, material(0xffffff, { vertexColors: true, map: forestTerrainMap() }))
+  const groundSurface = material(0xffffff, { vertexColors: true, map: forestTerrainMap(), roughness: .96 })
+  useSurfaceRelief(groundSurface, .035)
+  const terrain = new THREE.Mesh(ground, groundSurface)
   terrain.receiveShadow = true
   scene.add(terrain)
 

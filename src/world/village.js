@@ -5,6 +5,7 @@ import { forestSurface } from './forest-surfaces.js'
 import { forestTerrainMap } from './forest.js'
 import { gardenLeaves, thatchMap, villageRoof } from './village-surfaces.js'
 import { buildVillageMarket } from './village-market.js'
+import { useSurfaceRelief } from './graphics.js'
 
 export function buildVillage(scene, collision) {
   const village = new THREE.Group()
@@ -23,6 +24,8 @@ export function buildVillage(scene, collision) {
   const clay = [0xc0a279, 0xa98258, 0xd0b892, 0xaf9272].map(color => material(color, { map: plaster }))
   const stone = material(0x676451, { map: grain })
   const timber = material(0x513723, { map: forestSurface('bark') })
+  useSurfaceRelief(stone, .05)
+  useSurfaceRelief(timber, .065)
   const straw = thatchMap()
   const reeds = [0x9b773e, 0x887343, 0xb09967].map(color => material(color, { map: straw, side: THREE.DoubleSide }))
   const pottery = material(0x97462d, { roughness: .94 })

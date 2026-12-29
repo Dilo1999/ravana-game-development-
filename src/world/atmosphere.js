@@ -1,9 +1,13 @@
 ﻿import * as THREE from 'three'
 
+import { createSkyLighting } from './graphics.js'
+
 export function lightWorld(scene) {
   const sunOffset = new THREE.Vector3(-43, 49, 19)
   const sunDirection = sunOffset.clone().normalize()
   const horizon = new THREE.Color(0xbfd1bb)
+  const zenith = new THREE.Color(0x579ab4)
+  const environment = createSkyLighting(horizon, zenith)
   scene.background = horizon
   scene.fog = new THREE.FogExp2(horizon, 0.0061)
 
@@ -12,14 +16,14 @@ export function lightWorld(scene) {
     depthWrite: false,
     uniforms: {
       horizon: { value: horizon },
-      zenith: { value: new THREE.Color(0x579ab4) },
+      zenith: { value: zenith },
       sun: { value: sunDirection },
     },
     vertexShader: `
       varying vec3 skyPosition;
       void main() {
         skyPosition = position;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0);
       }
     `,
     fragmentShader: `
@@ -48,8 +52,10 @@ export function lightWorld(scene) {
         float cloud = smoothstep(0.48, 0.66, banks) * smoothstep(0.015, 0.22, d.y);
         vec3 cloudLight = mix(vec3(.61, .69, .70), vec3(.98, .96, .88), smoothstep(.54, .73, banks));
         sky = mix(sky, cloudLight, cloud * .93);
-        float glow = pow(max(0.0, dot(d, sun)), 24.0);
+        float sunAngle = max(0.0, dot(d, sun));
+        float glow = pow(sunAngle, 24.0);
         sky += vec3(0.27, 0.16, 0.065) * glow;
+        sky += vec3(1.65, 1.26, .79) * smoothstep(.9996, .99995, sunAngle);
         gl_FragColor = vec4(sky, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -57,7 +63,10 @@ export function lightWorld(scene) {
     `,
   }))
   sky.renderOrder = -10
-  scene.add(sky, new THREE.HemisphereLight(0xdceef5, 0x635a43, 1.40))
+  sky.frustumCulled = false
+  scene.add(sky)
+  const ambient = new THREE.HemisphereLight(0xdceef5, 0x635a43, 1.24)
+  scene.add(ambient)
   const sunlight = new THREE.DirectionalLight(0xffe5bd, 2.42)
   sunlight.position.copy(sunOffset)
   sunlight.castShadow = true
@@ -72,9 +81,10 @@ export function lightWorld(scene) {
   const focus = new THREE.Vector3()
 
   return {
-    setShadowQuality(mobile) {
-      const size = mobile ? 1024 : 2048
-      const extent = mobile ? 25 : 36
+    setQuality({ shadowSize: size, shadowExtent: extent }, mobile) {
+      scene.environment = mobile ? null : environment
+      scene.environmentIntensity = .44
+      ambient.intensity = mobile ? 1.4 : 1.10
       if (shadow.map && shadow.map.width !== size) {
         shadow.map.dispose()
         shadow.map = null
@@ -82,7 +92,7 @@ export function lightWorld(scene) {
       shadow.mapSize.set(size, size)
       Object.assign(shadowCamera, { left: -extent, right: extent, bottom: -extent, top: extent })
       shadowCamera.updateProjectionMatrix()
-      shadow.normalBias = mobile ? .022 : .014
+      shadow.normalBias = mobile ? .022 : size >= 4096 ? .009 : .014
       shadow.bias = -.0001
     },
     focusShadows(position) {

@@ -1,6 +1,7 @@
 ﻿import * as THREE from 'three'
 import { box, cylinder, material, randomSource, staticGeometry } from './geometry.js'
 import { forestSurface } from './forest-surfaces.js'
+import { useSurfaceRelief } from './graphics.js'
 
 const wings = [-39, 39]
 const wingZ = -25
@@ -58,6 +59,8 @@ export function buildPalaceExpansion(world, collision) {
   const ashlar = material(0x9a805f, { map: texture })
   const wood = material(0x42271b, { map: forestSurface('bark') })
   const carvedWood = material(0x936241, { map: wood.map })
+  useSurfaceRelief(sandstone, .05)
+  useSurfaceRelief(wood, .075)
   const roofTile = material(0x924628, { map: texture, side: THREE.DoubleSide })
   const roofEdge = material(0x613520)
   const bronze = material(0xba8950, { metalness: .28, roughness: .61 })

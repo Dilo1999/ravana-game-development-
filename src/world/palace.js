@@ -1,6 +1,7 @@
 ﻿import * as THREE from 'three'
 import { box, cylinder, material, randomSource, staticGeometry } from './geometry.js'
 import { QUARTERS_Z_OFFSET } from './village-layout.js'
+import { createWaterNormals } from './graphics.js'
 
 export function buildPalace(scene, collision) {
   const zones = Object.fromEntries(['quarters', 'gate', 'courtyard', 'hall', 'throne'].map(key => {
@@ -24,7 +25,7 @@ export function buildPalace(scene, collision) {
   const pavers = [0x978464, 0xa38a68, 0xad9874, 0x897a60].map(color => material(color))
   const hip = new THREE.CylinderGeometry(0.21, Math.SQRT1_2, 1, 4, 1)
   hip.rotateY(Math.PI / 4)
-  const waters = []
+  const ripples = createWaterNormals()
   const addSolid = (x, y, z, w, h, d) =>
     collision.add(x, y, z + (masonry === zones.quarters.masonry ? QUARTERS_Z_OFFSET : 0), w, h, d)
   const stone = (surface, x, y, z, w, h, d, solid = false) => {
@@ -113,13 +114,15 @@ export function buildPalace(scene, collision) {
     }
     // The basin is an obstacle until swimming is implemented.
     collision.add(x, 0, -14, 7.5, 0.16, 10.56)
-    const surface = material(0x236f68, { roughness: 0.22, metalness: 0.13 })
-    const pond = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 10.56, 20, 24), surface)
+    const surface = new THREE.MeshPhysicalMaterial({
+      color: 0x286961, roughness: .24, metalness: .06, normalMap: ripples,
+      clearcoat: .66, clearcoatRoughness: .22, clearcoatNormalMap: ripples,
+    })
+    const pond = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 10.56), surface)
     pond.rotation.x = -Math.PI / 2
     pond.position.set(x, 0.17, -14)
     pond.receiveShadow = true
     scene.add(pond)
-    waters.push(pond)
     for (let i = 0; i < 15; i++) {
       const px = x + (random() - 0.5) * 6.7
       const pz = -14 + (random() - 0.5) * 9.5
@@ -153,15 +156,7 @@ export function buildPalace(scene, collision) {
 
   for (const zone of Object.values(zones)) zone.masonry.finish()
   function animateWater(time) {
-    for (const pond of waters) {
-      const positions = pond.geometry.attributes.position
-      for (let i = 0; i < positions.count; i++) {
-        const ripple = Math.sin(positions.getX(i) * 3.1 + positions.getY(i) * 2 + time * 1.7)
-        positions.setZ(i, 0.022 * ripple)
-      }
-      positions.needsUpdate = true
-      pond.geometry.computeVertexNormals()
-    }
+    ripples.offset.set((time * .048) % 1, (time * .035) % 1)
   }
   return {
     animateWater,
