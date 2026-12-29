@@ -46,7 +46,7 @@ function boot() {
     return
   }
   const renderer = new THREE.WebGLRenderer({ canvas, context })
-  renderer.shadowMap.enabled = Boolean(preferredContext)
+  renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
   renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -56,7 +56,7 @@ function boot() {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(58, 1, 0.06, 420)
   const collision = createCollisionWorld()
-  lightWorld(scene)
+  const lighting = lightWorld(scene)
   const palace = buildPalace(scene, collision)
   buildPalaceExpansion(scene, collision)
   const village = buildVillage(scene, collision)
@@ -335,7 +335,8 @@ function boot() {
       palace.animateWater(elapsed)
       lastWaterUpdate = elapsed
     }
-    if (renderer.shadowMap.enabled && elapsed - lastShadowUpdate >= 1 / 20) {
+    if (elapsed - lastShadowUpdate >= 1 / (mobileGraphics ? 12 : 30)) {
+      lighting.focusShadows(mode === 'cinematic' ? camera.position : player.position)
       renderer.shadowMap.needsUpdate = true
       lastShadowUpdate = elapsed
     }
@@ -411,7 +412,8 @@ function boot() {
     const { clientWidth: width, clientHeight: height } = viewport
     mobileGraphics = !preferredContext || qualitySelect.value === 'mobile' ||
       (qualitySelect.value === 'auto' && mobileDevice.matches)
-    renderer.shadowMap.enabled = !mobileGraphics
+    lighting.setShadowQuality(mobileGraphics)
+    lighting.focusShadows(mode === 'cinematic' ? camera.position : player.position)
     camera.aspect = width / Math.max(height, 1)
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileGraphics ? 0.85 : 1.5))

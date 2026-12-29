@@ -5,13 +5,17 @@ export const villageExchanges = {
   stall: ['stall-01', 'stall-02', 'stall-03', 'stall-04'],
 }
 
-export function createVillageVoices(context, output, decode) {
+export const marketCalls = ['market-fish', 'market-meat', 'market-vegetables']
+const marketFoley = 'market-foley'
+
+export function createVillageVoices(context, output, effectsOutput, decode) {
   const buffers = new Map()
   const channels = new Map()
   let active = false
-  for (const voice of Object.values(villageExchanges).flat()) {
-    decode(voice, 'voice/village').then(buffer => buffers.set(voice, buffer))
-      .catch(error => console.warn('Village conversation clip unavailable.', error))
+  for (const clip of [...Object.values(villageExchanges).flat(), ...marketCalls, marketFoley]) {
+    decode(clip, clip === marketFoley ? 'audio' : 'voice/village')
+      .then(buffer => buffers.set(clip, buffer))
+      .catch(error => console.warn(`Village audio clip unavailable: ${clip}`, error))
   }
 
   function release(channel) {
@@ -71,8 +75,12 @@ export function createVillageVoices(context, output, decode) {
       const pan = context.createStereoPanner()
       const gain = context.createGain()
       gain.gain.value = 0
-      filter.connect(pan).connect(gain).connect(output)
-      const channel = { buffer, filter, pan, gain, offset: 0, source: null, started: 0 }
+      const foley = voice === marketFoley
+      const vendor = marketCalls.includes(voice)
+      filter.connect(pan).connect(gain).connect(foley ? effectsOutput : output)
+      const channel = { buffer, filter, pan, gain, offset: 0, source: null, started: 0,
+        range: foley ? 17 : vendor ? 27 : 19, level: foley ? .43 : .87,
+        attenuation: vendor ? .15 : .22 }
       channels.set(key, channel)
       if (active) start(channel)
       return true
@@ -84,11 +92,11 @@ export function createVillageVoices(context, output, decode) {
       const dx = speaker.x - listener.x
       const dz = speaker.z - listener.z
       const distance = Math.hypot(dx, dz)
-      const falloff = clamp((19 - distance) / 10, 0, 1)
+      const falloff = clamp((channel.range - distance) / 10, 0, 1)
       const pan = (dx * camera.matrixWorld.elements[0] + dz * camera.matrixWorld.elements[2]) /
         Math.max(1, distance)
       const now = context.currentTime
-      channel.gain.gain.setTargetAtTime(.87 * falloff / (1 + (distance * .22) ** 2), now, .085)
+      channel.gain.gain.setTargetAtTime(channel.level * falloff / (1 + (distance * channel.attenuation) ** 2), now, .085)
       channel.pan.pan.setTargetAtTime(clamp(pan, -.95, .95), now, .07)
       channel.filter.frequency.setTargetAtTime(10500 / (1 + (distance / 9) ** 2), now, .12)
     },

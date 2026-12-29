@@ -86,7 +86,7 @@ export function createGameAudio(volumeInput, voiceInput) {
     speechGain = context.createGain()
     speechGain.gain.value = active ? Number(voiceInput.value) / 100 : 0
     speechGain.connect(context.destination)
-    villageVoices = createVillageVoices(context, speechGain, decode)
+    villageVoices = createVillageVoices(context, speechGain, master, decode)
     villageVoices.setActive(active)
     filter = context.createBiquadFilter()
     filter.type = 'lowpass'

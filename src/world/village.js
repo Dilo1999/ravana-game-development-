@@ -1,8 +1,10 @@
 ﻿import * as THREE from 'three'
 import { box, cylinder, material, randomSource, staticGeometry } from './geometry.js'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { forestSurface } from './forest-surfaces.js'
 import { forestTerrainMap } from './forest.js'
 import { gardenLeaves, thatchMap, villageRoof } from './village-surfaces.js'
+import { buildVillageMarket } from './village-market.js'
 
 export function buildVillage(scene, collision) {
   const village = new THREE.Group()
@@ -27,7 +29,6 @@ export function buildVillage(scene, collision) {
   const linen = material(0xa98b62)
   const dyedLinen = [0x8c604b, 0xd2bc90, 0x61766b].map(color =>
     material(color, { side: THREE.DoubleSide, roughness: .94 }))
-  const sprouts = material(0x39662e)
   const leafMaterials = [0x547935, 0x365c2c, 0x70934f].map(color =>
     material(color, { side: THREE.DoubleSide, roughness: .85 }))
   const hearth = material(0xd66e35, { emissive: 0xb3390d, emissiveIntensity: .71 })
@@ -89,6 +90,8 @@ export function buildVillage(scene, collision) {
     [-25, 77.7, 7.6, 5.5, -1], [-8.8, 77.5, 6.7, 5.7, -1],
     [10.8, 58, 7.8, 5.9, 1], [23, 60.2, 7.5, 5.2, 1],
     [27.8, 76.1, 8, 5.9, -1], [11.6, 77.4, 6.6, 6, -1],
+    [41.4, 55.7, 6.8, 5.4, 1], [53, 55.5, 7.4, 5.3, 1],
+    [66, 56, 7.7, 5.8, 1], [75.7, 55.7, 6.1, 5.4, 1],
   ]
   homes.forEach(([x, z, w, d, doorSide], index) => {
     const wall = clay[index % clay.length]
@@ -226,6 +229,83 @@ export function buildVillage(scene, collision) {
     block(timber, x, .49, z, .18, .98, .20, true)
     block(timber, x, .91, z, .68, .19, .19)
   }
+
+  const stoneShape = new THREE.DodecahedronGeometry(1, 0)
+  const fruitShape = new THREE.IcosahedronGeometry(1, 0)
+  const fieldstone = mergeVertices(stoneShape)
+  const fruit = mergeVertices(fruitShape)
+  stoneShape.dispose()
+  fruitShape.dispose()
+  const basket = new THREE.LatheGeometry([
+    new THREE.Vector2(.28, 0), new THREE.Vector2(.39, .10),
+    new THREE.Vector2(.47, .37), new THREE.Vector2(.49, .41),
+    new THREE.Vector2(.44, .41), new THREE.Vector2(.41, .33),
+    new THREE.Vector2(.25, .06), new THREE.Vector2(0, .06),
+  ], 10)
+
+  // Foot tracks branch off the main road toward the doorways.
+  for (const [x, z, , depth, side] of homes) {
+    const front = z + side * depth / 2
+    const trackStart = front + side * 1.75
+    const trackEnd = 68.6 - side * 1.48
+    if ((trackEnd - trackStart) * side > .45) {
+      road(x, (trackStart + trackEnd) / 2, 1.28, Math.abs(trackEnd - trackStart))
+    }
+    masonry.add(box, stone, x, .038, front + side * .30, 1.37, .076, .53, (random() - .5) * .08)
+    for (let pebble = 0; pebble < 9; pebble++) {
+      const size = .06 + random() * .09
+      masonry.add(fieldstone, stone, x + (random() - .5) * 2.5, .022,
+        front + side * (.69 + random() * 1.04), size, size * .4, size, random() * Math.PI)
+    }
+  }
+
+  // Uneven fence sections separate the forest edge from the household plots.
+  for (const [x, z, count] of [[-25.2, 53, 8], [13.5, 82, 8], [28.7, 81, 7]]) {
+    const spacing = .74
+    const span = (count - 1) * spacing
+    for (let post = 0; post < count; post++) {
+      const height = .54 + random() * .29
+      block(timber, x + post * spacing - span / 2, height / 2,
+        z + (random() - .5) * .13, .095, height, .10)
+    }
+    for (const y of [.25, .47]) block(timber, x, y, z, span + .18, .056, .07)
+    collision.add(x, .28, z, span + .14, .56, .18)
+    for (let clump = 0; clump < count; clump++) {
+      masonry.add(leafy, leafMaterials[clump % 3], x + (random() - .5) * span, .01,
+        z + .25 + random() * .49, .36, .23 + random() * .31, .41, random() * Math.PI)
+    }
+  }
+
+  // An open pottery yard groups the tools, wheel, and drying pots together.
+  const yardX = -15.9, yardZ = 60.8
+  road(yardX, 62.1, 2.7, 11)
+  block(timber, yardX - 1.5, .71, yardZ, 2.28, .13, .78, true)
+  for (const dx of [-2.44, -.56]) for (const dz of [-.27, .27]) {
+    block(timber, yardX + dx, .33, yardZ + dz, .12, .66, .13)
+  }
+  for (let pot = 0; pot < 5; pot++) {
+    masonry.add(jar, pot % 2 ? mud : pottery, yardX - 2.38 + pot * .42, .775, yardZ + (random() - .5) * .33,
+      .34 + random() * .22, .26 + random() * .27, .40)
+  }
+  masonry.add(cylinder, stone, yardX + 1.04, .19, yardZ, .59, .38, .59)
+  masonry.add(cylinder, timber, yardX + 1.04, .43, yardZ, .96, .10, .96)
+  masonry.add(jar, pottery, yardX + 1.04, .48, yardZ, .64, .53, .64)
+  collision.add(yardX + 1.04, .24, yardZ, .93, .48, .93)
+
+  for (const [x, z] of [[16.3, 73.6], [17.45, 73.78], [20, 73.71]]) {
+    masonry.add(basket, reeds[0], x, .014, z, .95, .89, .85)
+    for (let item = 0; item < 11; item++) {
+      masonry.add(fruit, leafMaterials[item % 3], x + (random() - .5) * .51,
+        .26 + random() * .08, z + (random() - .5) * .43, .105, .094, .108, random() * Math.PI)
+    }
+  }
+  road(54.1, 68.6, 48.1, 5.2)
+  road(58, 72.15, 39, 3.7)
+  road(58, 65.3, 39, 3.6)
+  buildVillageMarket(masonry, block, { timber, reeds, pottery, stone, jar, basket, fruit, roof: roofs[0] })
   masonry.finish()
+  fieldstone.dispose()
+  fruit.dispose()
+  basket.dispose()
   return { fire: [fireX, fireZ] }
 }

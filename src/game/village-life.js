@@ -1,9 +1,9 @@
 ﻿import * as THREE from 'three'
 import { createAvatar } from '../player/avatar.js'
 import { material } from '../world/geometry.js'
-import { villageExchanges } from './village-voices.js'
+import { marketCalls, villageExchanges } from './village-voices.js'
 
-// Each stop has coordinates, an optional daily task, and time spent at the stop.
+// Stops can include a task, a dwell time, and the point a worker faces.
 const routines = [
   { size: 1.0, garment: 0xb29a6b, trim: 0x567059, carry: true, stops: [
     [-25, 61.3, 'idle', 4], [-24, 67.15], [-5.5, 67.15], [4.9, 69.7, 'water', 5],
@@ -29,6 +29,22 @@ const routines = [
   ] },
   { size: .96, garment: 0xcaab78, trim: 0x5b6750, stops: [
     [-20.35, 71.65, 'garden', 6], [-20.2, 73.3, 'garden', 5], [-19.5, 72.3],
+  ] },
+  { market: marketCalls[0], size: 1.01, garment: 0xb4a179, trim: 0x52696b, stops: [
+    [43, 74.33, 'weaving', 8, [43, 73.17]], [45, 74.33, 'weaving', 6, [45, 73.17]],
+  ] },
+  { market: marketCalls[1], size: .96, garment: 0x8d584d, trim: 0xb09a65, stops: [
+    [53, 74.33, 'weaving', 7, [53, 73.17]], [55, 74.33, 'weaving', 9, [55, 73.17]],
+  ] },
+  { market: marketCalls[2], size: .91, garment: 0xb59b56, trim: 0x5e6f52, long: true, stops: [
+    [63, 74.33, 'weaving', 9, [63, 73.17]], [65, 74.33, 'weaving', 7, [65, 73.17]],
+  ] },
+  { size: 1.0, garment: 0xb2967f, trim: 0x826548, carry: true, stops: [
+    [39, 68.6], [44, 71.25, 'idle', 5], [54, 71.25, 'idle', 4], [64, 71.25, 'idle', 6],
+    [74, 71.25, 'idle', 4], [73, 67], [51, 67], [43, 67],
+  ] },
+  { size: .94, garment: 0x936e59, trim: 0x69694f, long: true, stops: [
+    [68.6, 66.35, 'idle', 6], [65, 67.6], [56, 67.6], [48.7, 66.35, 'idle', 6], [53, 68.4], [65, 68.4],
   ] },
 ]
 
@@ -68,6 +84,7 @@ function villageFowl(parent) {
     const feathers = material(plumage)
     const part = (shape, color, px, py, pz, sx, sy, sz, target = root) => {
       const mesh = new THREE.Mesh(shape, color)
+      mesh.castShadow = mesh.receiveShadow = true
       mesh.position.set(px, py, pz)
       mesh.scale.set(sx, sy, sz)
       target.add(mesh)
@@ -106,26 +123,36 @@ export function populateVillage(scene, fire) {
   scene.add(life)
   const basket = new THREE.CylinderGeometry(.16, .11, .22, 9)
   const basketMaterial = material(0x987142)
-  const people = routines.map(({ stops, size, garment, trim, long, carry }, index) => {
+  const people = routines.map(({ stops, size, garment, trim, long, carry, market }, index) => {
     const avatar = createAvatar({ garment, trim, skinTone: [0x9c6545, 0xad754f, 0x855437][index % 3],
       role: long ? 'villager-long' : 'villager' })
     avatar.root.name = `Villager ${index + 1}`
     avatar.root.scale.setScalar(size)
     avatar.root.position.set(stops[0][0], 0, stops[0][1])
-    avatar.root.traverse(object => { if (object.isMesh) object.castShadow = false })
-    if (carry) avatar.attachAtHand(new THREE.Mesh(basket, basketMaterial))
+    if (carry) {
+      const carriedBasket = new THREE.Mesh(basket, basketMaterial)
+      carriedBasket.castShadow = carriedBasket.receiveShadow = true
+      avatar.attachAtHand(carriedBasket)
+    }
     life.add(avatar.root)
     const speed = .88 + (index % 3) * .14
     const toward = stops[1]
     avatar.root.rotation.y = Math.atan2(stops[0][0] - toward[0], stops[0][1] - toward[1])
     const offset = index === 6 ? 55 : index === 4 ? 13 : index * 6.2
-    return { avatar, ...timeline(stops, speed), speed, offset, delay: 0 }
+    return { avatar, ...timeline(stops, speed), speed, offset, delay: 0, market, nextCall: 0 }
   })
   const conversations = [
     { key: 'well', people: [people[0], people[6]], center: [6.7, 70.1], cooldown: 0 },
     { key: 'stall', people: [people[2], people[4]], center: [18, 70], cooldown: 0 },
   ]
   const poses = new Map()
+  const vendors = people.filter(person => person.market)
+  const foleyPosition = { x: 48.7, z: 64.43 }
+  let caller
+  let callEnds = 0
+  let callReady = 0
+  let foleyEnds = 0
+  let foleyReady = 0
   const turn = (avatar, heading, dt) => {
     const angle = heading - avatar.root.rotation.y
     avatar.root.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-5.5 * dt))
@@ -173,6 +200,49 @@ export function populateVillage(scene, fire) {
     }
   }
 
+  function updateMarket(time, dt, listener, camera, voices, playing) {
+    if (!voices) return
+    const distanceTo = point => Math.hypot(point.x - listener.x, point.z - listener.z)
+    if (caller && (!playing || time >= callEnds || distanceTo(caller.avatar.root.position) >= 27)) {
+      voices.stop('market-call')
+      caller = null
+    }
+    if (playing && !caller && time >= callReady) {
+      let nearest = 23
+      for (const vendor of vendors) {
+        const distance = distanceTo(vendor.avatar.root.position)
+        if (distance < nearest && time >= vendor.nextCall && voices.duration(vendor.market) > 0) {
+          caller = vendor
+          nearest = distance
+        }
+      }
+      if (caller) {
+        voices.play('market-call', caller.market)
+        callEnds = time + voices.duration(caller.market)
+        callReady = callEnds + 2.8
+        caller.nextCall = callReady + 12
+      }
+    }
+    if (caller) {
+      const position = caller.avatar.root.position
+      voices.position('market-call', position, listener, camera)
+      caller.delay += dt
+      poses.set(caller, { other: { x: position.x, z: position.z - 1 }, speaking: true })
+    }
+
+    const foleyDistance = distanceTo(foleyPosition)
+    if (foleyEnds && (!playing || time >= foleyEnds || foleyDistance >= 17)) {
+      voices.stop('market-foley')
+      foleyEnds = 0
+    }
+    if (playing && !foleyEnds && foleyDistance < 14 && time >= foleyReady &&
+        voices.play('market-foley', 'market-foley')) {
+      foleyEnds = time + voices.duration('market-foley')
+      foleyReady = foleyEnds + 9
+    }
+    if (foleyEnds) voices.position('market-foley', foleyPosition, listener, camera)
+  }
+
   const texture = smokeTexture()
   const smoke = Array.from({ length: 6 }, () => {
     const puff = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -184,8 +254,9 @@ export function populateVillage(scene, fire) {
   const animateFowl = villageFowl(life)
 
   return function animateVillage(time, dt, viewer, listener, camera, voices, playing) {
-    life.visible = Math.abs(viewer.x) < 65 && viewer.z > 18
+    life.visible = viewer.x > -65 && viewer.x < 95 && viewer.z > 18
     updateConversations(time, dt, listener, camera, voices, playing)
+    updateMarket(time, dt, listener, camera, voices, playing)
     if (!life.visible) return
     animateFowl(time)
     for (const person of people) {
@@ -220,9 +291,9 @@ export function populateVillage(scene, fire) {
         avatar.root.position.set(stop[0], 0, stop[1])
         if (activity === 'idle') avatar.idle(time + offset)
         else {
-          const target = activity === 'water' ? [6.7, 71.5]
+          const target = stop[4] ?? (activity === 'water' ? [6.7, 71.5]
             : activity === 'cook' ? fire : activity === 'weaving' ? [18.5, 72.5]
-              : stop[0] > 0 ? [22.6, 55.2] : [-22.8, 72.2]
+              : stop[0] > 0 ? [22.6, 55.2] : [-22.8, 72.2])
           heading = Math.atan2(stop[0] - target[0], stop[1] - target[1])
           avatar.work(time + offset, activity)
         }

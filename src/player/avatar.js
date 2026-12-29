@@ -19,7 +19,7 @@ export function createAvatar({
     const mesh = new THREE.Mesh(geometry, surface)
     mesh.position.set(x, y, z)
     mesh.scale.set(w, h, d)
-    mesh.castShadow = true
+    mesh.castShadow = mesh.receiveShadow = true
     parent.add(mesh)
     return mesh
   }

@@ -1,6 +1,8 @@
 ﻿import * as THREE from 'three'
 
 export function lightWorld(scene) {
+  const sunOffset = new THREE.Vector3(-43, 49, 19)
+  const sunDirection = sunOffset.clone().normalize()
   const horizon = new THREE.Color(0xbfd1bb)
   scene.background = horizon
   scene.fog = new THREE.FogExp2(horizon, 0.0061)
@@ -11,7 +13,7 @@ export function lightWorld(scene) {
     uniforms: {
       horizon: { value: horizon },
       zenith: { value: new THREE.Color(0x579ab4) },
-      sun: { value: new THREE.Vector3(-0.65, 0.57, -0.3).normalize() },
+      sun: { value: sunDirection },
     },
     vertexShader: `
       varying vec3 skyPosition;
@@ -57,15 +59,42 @@ export function lightWorld(scene) {
   sky.renderOrder = -10
   scene.add(sky, new THREE.HemisphereLight(0xdceef5, 0x635a43, 1.40))
   const sunlight = new THREE.DirectionalLight(0xffe5bd, 2.42)
-  sunlight.position.set(-43, 49, 5)
-  sunlight.target.position.set(0, 0, -14)
+  sunlight.position.copy(sunOffset)
   sunlight.castShadow = true
-  sunlight.shadow.mapSize.set(2048, 2048)
-  Object.assign(sunlight.shadow.camera, {
-    left: -56, right: 56, bottom: -56, top: 56, near: 1, far: 150,
-  })
-  sunlight.shadow.camera.updateProjectionMatrix()
-  sunlight.shadow.normalBias = 0.055
-  sunlight.shadow.bias = -0.00014
+  const shadow = sunlight.shadow
+  const shadowCamera = shadow.camera
+  shadowCamera.near = 1
+  shadowCamera.far = 150
   scene.add(sunlight, sunlight.target)
+
+  const right = new THREE.Vector3(0, 1, 0).cross(sunDirection).normalize()
+  const up = sunDirection.clone().cross(right)
+  const focus = new THREE.Vector3()
+
+  return {
+    setShadowQuality(mobile) {
+      const size = mobile ? 1024 : 2048
+      const extent = mobile ? 25 : 36
+      if (shadow.map && shadow.map.width !== size) {
+        shadow.map.dispose()
+        shadow.map = null
+      }
+      shadow.mapSize.set(size, size)
+      Object.assign(shadowCamera, { left: -extent, right: extent, bottom: -extent, top: extent })
+      shadowCamera.updateProjectionMatrix()
+      shadow.normalBias = mobile ? .022 : .014
+      shadow.bias = -.0001
+    },
+    focusShadows(position) {
+      focus.set(position.x, 0, position.z)
+      const texel = (shadowCamera.right - shadowCamera.left) / shadow.mapSize.x
+      // Snap in light space so stationary edges stay stable as the camera moves.
+      for (const axis of [right, up]) {
+        const coordinate = focus.dot(axis)
+        focus.addScaledVector(axis, Math.round(coordinate / texel) * texel - coordinate)
+      }
+      sunlight.target.position.copy(focus)
+      sunlight.position.copy(focus).add(sunOffset)
+    },
+  }
 }

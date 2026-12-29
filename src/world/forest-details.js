@@ -66,7 +66,7 @@ export function buildForestDetails(parent, trees, inClearing, heightAt, bark) {
     place(roots, index, x, heightAt(x, z), z, size, size, size, random() * 6.28)
     roots.setColorAt(index, tint.setHSL(.079 + random() * .034, .28, .20 + random() * .07))
   })
-  roots.receiveShadow = true
+  roots.castShadow = roots.receiveShadow = true
   group.add(roots)
 
   const vineTrees = visibleTrees.filter(([, , , palm], index) => !palm && index % 3 === 0).slice(0, 24)
@@ -102,6 +102,7 @@ export function buildForestDetails(parent, trees, inClearing, heightAt, bark) {
   litter.count = leafCount
   stumps.count = stumpCount
   litter.receiveShadow = stumps.receiveShadow = true
+  stumps.castShadow = true
   group.add(litter, stumps)
 
   const log = new THREE.InstancedMesh(new THREE.CylinderGeometry(.19, .27, 2.1, 9), bark, 13)
@@ -116,6 +117,6 @@ export function buildForestDetails(parent, trees, inClearing, heightAt, bark) {
     log.setMatrixAt(i, dummy.matrix)
     log.setColorAt(i, tint.setHSL(.075, .29, .22 + random() * .07))
   }
-  log.receiveShadow = true
+  log.castShadow = log.receiveShadow = true
   group.add(log)
 }
