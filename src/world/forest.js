@@ -90,6 +90,8 @@ export function buildForest(scene, collision, inClearing, groundHeight) {
   const near = [
     [-19, 29, .95, true], [5.5, 29, 1.15, true], [8, 17, .88, false], [-8, 13, .84, true],
     [7, 6, .93, false], [-16, -7, .8, true], [16, -7, .8, false], [-16, -21, 1, false], [16, -21, 1, true],
+    [-20.1, 65.4, .9, false], [-35, 79, 1.04, false], [34, 55, .88, false],
+    [4.5, 60, .72, true], [3.8, 80.8, .91, false], [-4.8, 50.4, 1, true],
   ]
   const background = []
   for (let i = 0; i < 39 * 39; i++) {
@@ -216,7 +218,8 @@ export function buildForest(scene, collision, inClearing, groundHeight) {
   group.add(shrubs)
 
   const ferns = makeFerns()
-  const edges = [[-19.8, 31.2], [-19.8, 22], [-7, 20.5], [5.4, 24], [8.4, 30.5], [5.1, 7], [-6.1, 9]]
+  const edges = [[-19.8, 31.2], [-19.8, 22], [-7, 20.5], [5.4, 24], [8.4, 30.5], [5.1, 7], [-6.1, 9],
+    [-20.1, 64], [-35, 74.2], [33, 60.7], [4.9, 61.5], [4.5, 82], [-23.4, 82]]
   let fernCount = 0
   for (let i = 0; i < 700 && fernCount < ferns.count; i++) {
     const [x, z] = edges[i] ?? [(random() - .5) * 129, (random() - .5) * 112]

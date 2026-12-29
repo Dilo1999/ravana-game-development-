@@ -1,5 +1,8 @@
 ﻿import { expansionLocation } from '../world/palace-expansion.js'
 
+import { QUARTERS_Z_OFFSET } from '../world/village-layout.js'
+import { createVillageVoices } from './village-voices.js'
+
 const volumeKey = 'sigiriya.effects-volume'
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value))
 const near = (x, z, cx, cz, width, depth) => Math.abs(x - cx) < width / 2 && Math.abs(z - cz) < depth / 2
@@ -7,18 +10,21 @@ const near = (x, z, cx, cz, width, depth) => Math.abs(x - cx) < width / 2 && Mat
 export function groundSound({ x, z }) {
   const stone = expansionLocation(x, z) || near(x, z, 0, 15, 6.2, 30) ||
     near(x, z, 0, -14, 7.75, 25) || near(x, z, 0, -36, 16.5, 18.2) ||
-    near(x, z, -13, 23, 10, 10.2) || near(x, z, -8, 29.3, 9.9, 2.8) ||
+    near(x, z, -13, 23 + QUARTERS_Z_OFFSET, 10, 10.2) ||
+    near(x, z, -8, 29.3 + QUARTERS_Z_OFFSET, 9.9, 2.8) ||
     near(Math.abs(x), z, 21.9, 3.88, 37.6, 4) || near(Math.abs(x), z, 39, -3.4, 4.5, 10.7)
   return stone ? 'stone' : 'soil'
 }
 
-export function createGameAudio(volumeInput) {
+export function createGameAudio(volumeInput, voiceInput) {
   let context
   let master
   let forest
   let pond
   let filter
   let pondPan
+  let speechGain
+  let villageVoices
   let volume = .68
   let stepDistance = 0
   let lastEnvironmentUpdate = 0
@@ -38,6 +44,9 @@ export function createGameAudio(volumeInput) {
     applyVolume()
     try { localStorage.setItem(volumeKey, String(volume)) } catch { /* Session-only setting. */ }
   })
+  voiceInput.addEventListener('input', () => {
+    if (speechGain) set(speechGain.gain, active ? Number(voiceInput.value) / 100 : 0)
+  })
 
   function set(parameter, value, speed = .06) {
     parameter.setTargetAtTime(value, context.currentTime, speed)
@@ -47,8 +56,8 @@ export function createGameAudio(volumeInput) {
     if (master) set(master.gain, active ? volume : 0, .055)
   }
 
-  async function decode(name) {
-    const url = new URL(`assets/audio/${name}.wav`, new URL(import.meta.env.BASE_URL, window.location.href))
+  async function decode(name, folder = 'audio') {
+    const url = new URL(`assets/${folder}/${name}.wav`, new URL(import.meta.env.BASE_URL, window.location.href))
     const response = await fetch(url)
     if (!response.ok) throw new Error(`Audio request failed (${response.status})`)
     return context.decodeAudioData(await response.arrayBuffer())
@@ -74,6 +83,11 @@ export function createGameAudio(volumeInput) {
     master = context.createGain()
     master.gain.value = active ? volume : 0
     master.connect(context.destination)
+    speechGain = context.createGain()
+    speechGain.gain.value = active ? Number(voiceInput.value) / 100 : 0
+    speechGain.connect(context.destination)
+    villageVoices = createVillageVoices(context, speechGain, decode)
+    villageVoices.setActive(active)
     filter = context.createBiquadFilter()
     filter.type = 'lowpass'
     filter.frequency.value = 6900
@@ -111,12 +125,15 @@ export function createGameAudio(volumeInput) {
   }
 
   return {
+    get villageVoices() { return villageVoices },
     unlock,
     cue,
     setActive(next) {
       if (next === active) return
       active = next
       applyVolume()
+      if (speechGain) set(speechGain.gain, next ? Number(voiceInput.value) / 100 : 0)
+      villageVoices?.setActive(next)
       if (!active) stepDistance = 0
     },
     resetSteps() { stepDistance = 0 },
@@ -144,7 +161,7 @@ export function createGameAudio(volumeInput) {
       if (!forest || !active || context.currentTime - lastEnvironmentUpdate < .075) return
       lastEnvironmentUpdate = context.currentTime
       const { x, z } = position
-      const indoors = near(x, z, -13, 23, 10, 10) || near(x, z, 0, -36, 17, 15.5) ||
+      const indoors = near(x, z, -13, 23 + QUARTERS_Z_OFFSET, 10, 10) || near(x, z, 0, -36, 17, 15.5) ||
         near(x, z, 0, -72, 41, 19) || near(Math.abs(x), z, 39, -27, 22, 31)
       set(forest.gain, (indoors ? .20 : .56) * (dialogue ? .68 : 1), .19)
       set(filter.frequency, indoors ? 2000 : 7800, .18)

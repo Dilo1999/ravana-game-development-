@@ -1,10 +1,12 @@
 ﻿import * as THREE from 'three'
 import { box, cylinder, material, randomSource, staticGeometry } from './geometry.js'
+import { QUARTERS_Z_OFFSET } from './village-layout.js'
 
 export function buildPalace(scene, collision) {
   const zones = Object.fromEntries(['quarters', 'gate', 'courtyard', 'hall', 'throne'].map(key => {
     const group = new THREE.Group()
     group.name = `Procedural palace · ${key}`
+    if (key === 'quarters') group.position.z = QUARTERS_Z_OFFSET
     scene.add(group)
     return [key, { group, masonry: staticGeometry(group) }]
   }))
@@ -23,9 +25,11 @@ export function buildPalace(scene, collision) {
   const hip = new THREE.CylinderGeometry(0.21, Math.SQRT1_2, 1, 4, 1)
   hip.rotateY(Math.PI / 4)
   const waters = []
+  const addSolid = (x, y, z, w, h, d) =>
+    collision.add(x, y, z + (masonry === zones.quarters.masonry ? QUARTERS_Z_OFFSET : 0), w, h, d)
   const stone = (surface, x, y, z, w, h, d, solid = false) => {
     masonry.add(box, surface, x, y, z, w, h, d)
-    if (solid) collision.add(x, y, z, w, h, d)
+    if (solid) addSolid(x, y, z, w, h, d)
   }
 
   function paving(x, z, columns, rows, tileWidth, tileDepth) {
@@ -42,7 +46,7 @@ export function buildPalace(scene, collision) {
   function column(x, z, height, width) {
     stone(ashlar, x, 0.16, z, width * 1.35, 0.32, width * 1.35, true)
     masonry.add(cylinder, sandstone, x, height / 2, z, width, height, width)
-    collision.add(x, height / 2, z, width, height, width)
+    addSolid(x, height / 2, z, width, height, width)
     for (const y of [0.4, height - 0.46, height - 0.14]) {
       stone(ivory, x, y, z, width * 1.22, 0.18, width * 1.22)
     }
@@ -179,9 +183,6 @@ export function describeLocation(x, z) {
   }
   if (Math.abs(x) < 22 && z <= 4 && z >= -3) {
     return ['Royal Palace Gate', 'Pass through the gate to reach the water gardens.']
-  }
-  if (x < -7 && x > -20 && z > 17 && z < 34) {
-    return ['Abhaya’s Quarters', 'Follow the stone path to the palace gate.']
   }
   return ['Palace Grounds', 'Follow the central path between the quarters and the throne hall.']
 }

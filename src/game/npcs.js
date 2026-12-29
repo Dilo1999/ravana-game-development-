@@ -1,6 +1,7 @@
 ﻿import * as THREE from 'three'
 import { createAvatar } from '../player/avatar.js'
 import { createCharacterVisual } from './character-visual.js'
+import { atVillageHome } from '../world/village-layout.js'
 
 export function createNPC(scene, config) {
   const root = new THREE.Group()
@@ -46,7 +47,7 @@ export function createNPC(scene, config) {
 export function populateNPCs(scene) {
   const configs = [
     { id: 'messenger', role: 'messenger', model: 'royal-messenger', required: ['PresentScroll'],
-      position: [-10.6, 0, 31.25], yaw: -1.52, garment: 0xe2c593, trim: 0x396a51 },
+      position: atVillageHome([-10.6, 0, 31.25]), yaw: -1.52, garment: 0xe2c593, trim: 0x396a51 },
     { id: 'guard', role: 'guard', model: 'royal-guard', idle: 'GuardIdle', required: ['BlockPath', 'AllowEntry'],
       position: [3.05, 0, 2.3], trim: 0x284857, garment: 0x9a805f, size: 1.06, phase: 0.8 },
     { id: 'ravana', role: 'king', model: 'ravana', idle: 'ThroneIdle', talk: 'SeatedTalk', required: ['PresentMap'],

@@ -4,6 +4,7 @@ import { material, randomSource } from './geometry.js'
 import { buildForest, buildForestRidges, forestTerrainMap } from './forest.js'
 import { forestSurface } from './forest-surfaces.js'
 import { inPalaceExpansion } from './palace-expansion.js'
+import { inVillage, onVillageRoad } from './village-layout.js'
 
 const noise = new ImprovedNoise()
 
@@ -13,7 +14,8 @@ function groundHeight(x, z) {
 }
 
 function inClearing(x, z) {
-  return (Math.abs(x) < 23 && z > -50 && z < 35) || inPalaceExpansion(x, z)
+  return (Math.abs(x) < 23 && z > -50 && z < 35) || inPalaceExpansion(x, z) ||
+    inVillage(x, z) || onVillageRoad(x, z)
 }
 
 export function buildLandscape(scene, collision) {
@@ -88,7 +90,8 @@ export function buildLandscape(scene, collision) {
   for (let i = 0; i < 5600 && grassCount < 3300; i++) {
     const x = (random() - .5) * 145
     const z = (random() - .5) * 145
-    if (inPalaceExpansion(x, z) || (Math.abs(x) < 4.5 && z > -45 && z < 31) ||
+    if (inPalaceExpansion(x, z) || onVillageRoad(x, z) || inVillage(x, z) ||
+        (Math.abs(x) < 4.5 && z > -45 && z < 31) ||
         (Math.abs(x) < 18 && z < -4 && z > -46) ||
         (x > -19 && x < 0 && z > 17 && z < 31)) continue
     const density = noise.noise(x * .16, z * .16, .48)

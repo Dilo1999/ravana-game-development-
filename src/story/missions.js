@@ -1,14 +1,19 @@
 ﻿export const mapItem = { id: 'sigiriya-map', name: 'පුරාණ සීගිරි සිතියම', english: 'Ancient Sigiriya Map' }
-export const quarters = [-13, 24.1, Math.PI]
+import { QUARTERS_Z_OFFSET as villageOffset } from '../world/village-layout.js'
+
+export const quarters = [-13, 24.1 + villageOffset, Math.PI]
 export const throneApproach = [0, -37.9, 0]
 
 export const missions = [
   {
     id: '01', title: 'රාජකීය පණිවිඩය', xp: 100,
     objectives: [
-      { text: 'කුටියෙන් පිටතට පැමිණෙන්න.', location: [-15, -11, 28.8, 32.5], marker: [-13, 29.7], checkpoint: quarters },
-      { text: 'රාජකීය පණිවිඩකරු සමඟ කතා කරන්න.', dialogue: 'messenger', checkpoint: [-13, 29.25, -1.2] },
-      { text: 'රාජකීය මාලිගාවේ ප්‍රධාන දොරටුව වෙත යන්න.', location: [-4.75, 4.75, 0.95, 4.4], marker: [0, 3], checkpoint: [-8, 29.5, -0.32] },
+      { text: 'කුටියෙන් පිටතට පැමිණෙන්න.', location: [-15, -11, 28.8 + villageOffset, 32.5 + villageOffset],
+        marker: [-13, 29.7 + villageOffset], checkpoint: quarters },
+      { text: 'රාජකීය පණිවිඩකරු සමඟ කතා කරන්න.', dialogue: 'messenger',
+        checkpoint: [-13, 29.25 + villageOffset, -1.2] },
+      { text: 'රාජකීය මාලිගාවේ ප්‍රධාන දොරටුව වෙත යන්න.', location: [-4.75, 4.75, 0.95, 4.4],
+        marker: [0, 3], route: [0, 68.6], checkpoint: [-8, 29.5 + villageOffset, -0.32] },
     ],
   },
   {

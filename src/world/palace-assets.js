@@ -1,5 +1,6 @@
 ﻿import * as THREE from 'three'
 import { loadModel } from '../game/models.js'
+import { atVillageHome, QUARTERS_Z_OFFSET } from './village-layout.js'
 
 const assets = [
   { key: 'throne', slug: 'royal-throne', origin: [0, 0, -40.8] },
@@ -7,8 +8,9 @@ const assets = [
   { key: 'gate', slug: 'palace-gate', origin: [0, 0, 0],
     props: [[-4.02, .77, .45, .94, 1.54, .95], [4.02, .77, .45, .94, 1.54, .95]] },
   { key: 'courtyard', slug: 'royal-courtyard', origin: [0, 0, -14] },
-  { key: 'quarters', slug: 'abhaya-quarters', origin: [-13, 0, 23],
-    props: [[-9.55, .46, 20.10, 1.27, .92, .83], [-16.78, .317, 25.36, 1.29, .634, .76]] },
+  { key: 'quarters', slug: 'abhaya-quarters', origin: atVillageHome([-13, 0, 23]),
+    props: [[-9.55, .46, 20.10 + QUARTERS_Z_OFFSET, 1.27, .92, .83],
+      [-16.78, .317, 25.36 + QUARTERS_Z_OFFSET, 1.29, .634, .76]] },
 ]
 
 export async function installPalaceAssets(scene, palace, gate, collision, onProgress) {

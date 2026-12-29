@@ -5,6 +5,9 @@ import { createCollisionWorld } from './world/collision.js'
 import { buildLandscape } from './world/landscape.js'
 import { buildPalace, describeLocation } from './world/palace.js'
 import { buildPalaceExpansion, expansionLocation } from './world/palace-expansion.js'
+import { buildVillage } from './world/village.js'
+import { villageLocation } from './world/village-layout.js'
+import { populateVillage } from './game/village-life.js'
 import { installPalaceAssets } from './world/palace-assets.js'
 import { createGate } from './world/gate.js'
 import { createWaypoint } from './world/waypoint.js'
@@ -56,7 +59,9 @@ function boot() {
   lightWorld(scene)
   const palace = buildPalace(scene, collision)
   buildPalaceExpansion(scene, collision)
+  const village = buildVillage(scene, collision)
   buildLandscape(scene, collision)
+  const animateVillage = populateVillage(scene, village.fire)
   const gate = createGate(scene, collision)
   const npcs = populateNPCs(scene)
   const player = createPlayer(scene, camera, collision)
@@ -90,7 +95,7 @@ function boot() {
   let promptKey = ''
   const input = setupInput(canvas, player, pause, interact)
   const cinematic = createCinematics(camera, player, npcs, cinematicView(), finishScene, el('voice-volume'))
-  const sound = createGameAudio(el('sound-volume'))
+  const sound = createGameAudio(el('sound-volume'), el('voice-volume'))
   const feedback = el('guidance')
 
   el('map-preview').src = ancientMap.image
@@ -272,7 +277,7 @@ function boot() {
     const travel = player.update(dt, input.keys, input.takeJump())
     sound.travel(travel, player.position)
     const { x, z } = player.position
-    const location = expansionLocation(x, z) ?? describeLocation(x, z)[0]
+    const location = villageLocation(x, z) ?? expansionLocation(x, z) ?? describeLocation(x, z)[0]
     if (el('location').textContent !== location) el('location').textContent = location
     record('location', player.position)
     const objective = log.current?.objective
@@ -288,11 +293,13 @@ function boot() {
     const hint = locked ? (objective?.dialogue === 'guard'
       ? 'දොරටුව වසා ඇත. ආරක්ෂකයා සමඟ කතා කරන්න.'
       : 'දොරටුව වසා ඇත. පළමුව රාජකීය පණිවිඩය ලබාගන්න.') : ''
-    const message = hint || (log.storageAvailable ? '' : 'Progress is only saved for this session.')
+    const roadHint = objective?.route && z > 31 ? 'වනාන්තර මාවත දිගේ මාලිගාව වෙත යන්න.' : ''
+    const message = hint || roadHint || (log.storageAvailable ? '' : 'Progress is only saved for this session.')
     if (message !== feedback.textContent) feedback.textContent = message
 
     const targetNPC = npcs[objective?.dialogue]
-    const target = targetNPC ? [targetNPC.root.position.x, targetNPC.root.position.z, 2.45] : objective?.marker
+    const route = objective?.route && Math.abs(x) > 3.1 && z > 64 ? objective.route : objective?.marker
+    const target = targetNPC ? [targetNPC.root.position.x, targetNPC.root.position.z, 2.45] : route
     waypoint.update(target, elapsed)
     const bearing = waypoint.bearing(camera, viewport.clientWidth, viewport.clientHeight)
     el('bearing').hidden = !bearing
@@ -319,6 +326,7 @@ function boot() {
       npc.animate(elapsed, dt, npc.id === cinematic.speaker, cinematic.motionFor(npc.id), cinematic.expressionFor(npc.id))
     }
     if (gate.update(dt, log.has('dialogue', 'guard'))) sound.cue('gate', { gain: .70 })
+    animateVillage(elapsed, dt, camera.position, player.position, camera, sound.villageVoices, mode === 'play')
     sound.environment(mode === 'cinematic' ? camera.position : player.position, camera, mode === 'cinematic')
     const showMap = log.current?.objective.item === mapItem.id
     ancientMap.show(cinematic.presentingMap ? 'present' : showMap ? 'rest' : null, elapsed,

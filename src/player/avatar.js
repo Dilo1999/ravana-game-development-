@@ -26,6 +26,10 @@ export function createAvatar({
 
   part(root, ellipsoid, skin, 0, 1.37, 0, 0.27, 0.32, 0.145)
   part(root, wrap, linen, 0, 0.92, 0, 0.275, 0.46, 0.19)
+  if (role.startsWith('villager')) {
+    part(root, ellipsoid, sash, 0, 1.35, 0, .279, .32, .153)
+    if (role === 'villager-long') part(root, wrap, linen, 0, .79, 0, .28, .67, .19)
+  }
   part(root, tube, sash, 0, 1.13, 0, 0.53, 0.13, 0.37)
   part(root, tube, gold, 0, 1.14, 0, 0.54, 0.033, 0.38)
   const strap = part(root, ellipsoid, sash, 0.018, 1.39, 0.13, 0.075, 0.29, 0.047)
@@ -82,6 +86,19 @@ export function createAvatar({
   let stride = 0
   return {
     root,
+    attachAtHand(object, hand = 1) {
+      object.position.set(0, -.505, -.06)
+      limbs[hand].arm.add(object)
+    },
+    work(time, activity) {
+      const swing = Math.sin(time * (activity === 'garden' ? 3.1 : 2.2))
+      limbs.forEach(({ arm, leg }, i) => {
+        const reaching = activity === 'garden' || activity === 'weaving'
+        arm.rotation.x = reaching ? -.72 + .29 * swing * (i ? 1 : -1)
+          : (i ? -.45 : -.17) + .18 * swing
+        leg.rotation.x = 0
+      })
+    },
     idle(time, talking = false, seated = false) {
       for (const [index, { arm, leg }] of limbs.entries()) {
         const wave = Math.sin(time * (talking ? 5.1 : 1.5) + index * 1.4)
