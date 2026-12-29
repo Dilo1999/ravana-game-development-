@@ -1,5 +1,4 @@
-﻿// Add local or hosted recordings by sequence and zero-based line index.
-export const voiceOver = { opening: [], messenger: [], guard: [], audience: [] }
+﻿export { voiceOver } from './voice-lines.js'
 
 export const openingShots = [
   { from: [-69, 42, 62], to: [-47, 35, 39], target: [17, 22, -107], seconds: 8 },
@@ -9,3 +8,4 @@ export const openingShots = [
   { from: [-13.85, 2.45, 26.6], to: [-14.4, 2.22, 26.3], target: [-13, 1.42, 24.1], seconds: 6 },
   { from: [17, 22, 38], to: [13, 19, 30], target: [16, 20, -87], seconds: 4 },
 ]
+

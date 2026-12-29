@@ -89,7 +89,7 @@ function boot() {
   let resetFrom = null
   let promptKey = ''
   const input = setupInput(canvas, player, pause, interact)
-  const cinematic = createCinematics(camera, player, npcs, cinematicView(), finishScene)
+  const cinematic = createCinematics(camera, player, npcs, cinematicView(), finishScene, el('voice-volume'))
   const sound = createGameAudio(el('sound-volume'))
   const feedback = el('guidance')
 

@@ -5,17 +5,32 @@ import { npcNames } from '../story/missions.js'
 
 const vector = values => new THREE.Vector3(...values)
 
-export function createCinematics(camera, player, npcs, view, onFinish) {
+export function createCinematics(camera, player, npcs, view, onFinish, voiceVolume) {
   let sequence = null
   let lineIndex = 0
   let time = 0
   let auto = true
   let clip = null
+  let voiceFailed = false
+  let volume = .9
   let shot
   const previous = new THREE.Vector3()
   const previousLook = new THREE.Vector3()
   const travel = new THREE.Vector3()
   const look = new THREE.Vector3()
+  const volumeKey = 'sigiriya.voice-volume'
+  try {
+    const saved = localStorage.getItem(volumeKey)
+    if (saved !== null && Number.isFinite(Number(saved))) volume = THREE.MathUtils.clamp(Number(saved), 0, 1)
+  } catch {
+    // The slider still works for this session.
+  }
+  voiceVolume.value = Math.round(volume * 100)
+  voiceVolume.addEventListener('input', () => {
+    volume = Number(voiceVolume.value) / 100
+    if (clip) clip.volume = volume
+    try { localStorage.setItem(volumeKey, String(volume)) } catch { /* Session-only setting. */ }
+  })
 
   function frameFor(speaker) {
     if (sequence === 'opening') return openingShots[lineIndex]
@@ -47,8 +62,20 @@ export function createCinematics(camera, player, npcs, view, onFinish) {
   }
 
   function stopAudio() {
-    clip?.pause()
+    if (clip) {
+      clip.pause()
+      clip.removeAttribute('src')
+      clip.load()
+    }
     clip = null
+    voiceFailed = false
+  }
+
+  function playVoice() {
+    const activeClip = clip
+    activeClip?.play().catch(() => {
+      if (clip === activeClip) voiceFailed = true
+    })
   }
 
   function showLine() {
@@ -60,8 +87,9 @@ export function createCinematics(camera, player, npcs, view, onFinish) {
     previousLook.copy(look)
     const audioPath = voiceOver[sequence]?.[lineIndex]
     if (audioPath) {
-      clip = new Audio(audioPath)
-      clip.play().catch(() => {})
+      clip = new Audio(new URL(audioPath, new URL(import.meta.env.BASE_URL, window.location.href)).href)
+      clip.volume = volume
+      playVoice()
     }
     view.line(line, npcNames[line.speaker], lineIndex + 1 === dialogues[sequence].length)
   }
@@ -125,8 +153,11 @@ export function createCinematics(camera, player, npcs, view, onFinish) {
       camera.position.copy(travel)
       camera.lookAt(look)
       const textDuration = Math.max(3, dialogues[sequence][lineIndex].text.length / 18 + 1.2)
-      const duration = Math.max(shot.seconds ?? textDuration, clip?.duration || 0)
-      if (auto && time >= duration) next()
+      const minimum = shot.seconds ?? textDuration
+      const voiceDuration = Number.isFinite(clip?.duration) ? clip.duration : 0
+      const waitingForVoice = clip && !clip.ended && !voiceFailed && !clip.error &&
+        time < Math.max(minimum, voiceDuration) + 4
+      if (auto && time >= minimum && !waitingForVoice) next()
     },
     next,
     skip() {
@@ -142,7 +173,7 @@ export function createCinematics(camera, player, npcs, view, onFinish) {
       view.auto(auto)
     },
     pause() { clip?.pause() },
-    resume() { clip?.play().catch(() => {}) },
+    resume() { playVoice() },
     cancel() {
       sequence = null
       stopAudio()
